@@ -2,8 +2,10 @@
 """
 Deterministic stdlib-only verifier for Erdos Problem #1003 frontier package.
 Verifies in < 2 seconds (Python stdlib only):
-  1. Unconditional Theorem 1: every solution with 3 !| O has omega(O) >= 7
-     (exact Fraction check on prod_{i=1..6} (p_i - 1)/p_i > 1/2 for smallest odd primes >= 5).
+  1. Unconditional Theorem 1: every solution with O > 1 and 3 !| O has omega(O) >= 7
+     (excluding the trivial solution n = 1, O = 1 with phi(1) = phi(2) = 1; exact Fraction
+     check that 2*phi(T_k) > T_k + 1 for all k = 1..6 smallest primes >= 5, with tightest
+     product 829440/1616615 = 165888/323323 > 1/2).
   2. Unconditional Theorem 2: exhaustive verification of all 4 radicals for omega(O)=3
      ({105, 165, 195, 255}) and all 6 radicals for omega(O)=4, 5 !| O
      ({3003, 3927, 4389, 4641, 5187, 5313}) satisfying 2*phi(T) <= T + 1.
@@ -112,16 +114,23 @@ def phi_exact(n: int) -> int:
 
 
 def verify_radical_theorems() -> None:
-    # Theorem 1: 3 !| O => omega(O) >= 7
+    # Theorem 1: O > 1 and 3 !| O => omega(O) >= 7
+    # (Excludes the trivial solution n = 1, O = 1, where phi(1) = phi(2) = 1.)
+    if phi_exact(1) != phi_exact(2):
+        fail("Trivial O=1 solution sanity check failed")
     p6 = [5, 7, 11, 13, 17, 19]
-    prod6 = Fraction(1, 1)
-    for p in p6:
-        prod6 *= Fraction(p - 1, p)
-    T6 = math.prod(p6)
-    if not (2 * prod6.numerator * T6 // prod6.denominator > T6 + 1):
-        fail("Theorem 1 inequality failed for 6 primes >= 5")
+    prod_k = Fraction(1, 1)
+    T_k = 1
+    for k, p in enumerate(p6, start=1):
+        prod_k *= Fraction(p - 1, p)
+        T_k *= p
+        phi_Tk = prod_k.numerator * (T_k // prod_k.denominator)
+        if not (2 * phi_Tk > T_k + 1):
+            fail(f"Theorem 1 inequality failed for k={k} primes >= 5")
+    if T_k != 1616615 or prod_k != Fraction(829440, 1616615):
+        fail(f"Theorem 1 exact k=6 product mismatch: {prod_k}, T6={T_k}")
     # At 7 primes (adding 23), ratio drops below 1/2:
-    prod7 = prod6 * Fraction(22, 23)
+    prod7 = prod_k * Fraction(22, 23)
     if not (prod7 < Fraction(1, 2)):
         fail("Theorem 1 sharpness failed at 7 primes")
 
@@ -145,7 +154,7 @@ def verify_radical_theorems() -> None:
         fail(f"omega=3 radicals mismatch: {r3}")
 
     # Theorem 2b: omega(O) = 4, 5 !| O radicals
-    # Since 3 !| O requires omega >= 7, we must have p1 = 3.
+    # Since O > 1 and 3 !| O requires omega >= 7, we must have p1 = 3.
     # If p2 >= 11: (2/3)(10/11)(12/13)(16/17) = 3840/7293 > 1/2, impossible. So p2 = 7.
     # If p3 >= 17: (2/3)(6/7)(16/17)(18/19) = 3456/6783 > 1/2, impossible. So p3 in {11, 13}.
     if not (Fraction(2 * 10 * 12 * 16, 3 * 11 * 13 * 17) > Fraction(1, 2)):
@@ -395,7 +404,7 @@ def main() -> int:
 
     dt = time.monotonic() - t0
     print(f"RESULT: PASS (elapsed={dt:.2f}s)")
-    print("  Theorems 1 & 2 verified: 3!|O => omega(O)>=7; 5!|O & omega(O)<=4 => rad(O) in 6 exact radicals")
+    print("  Theorems 1 & 2 verified: O>1 & 3!|O => omega(O)>=7 (excluding n=1, O=1); 5!|O & omega(O)<=4 => rad(O) in 6 exact radicals")
     print(f"  Dual C++ lattice + smooth-Fermat check: {r_dual['total_candidates']:,} candidates verified against exact Python lattice DP")
     print(f"  omega(O)<=3 through O<=10^200: exact {r_dual['omega_le3_count']} solutions (max O=73,125)")
     print(f"  omega(O)=4, 5!|O through O<=10^80: exact {r_dual['omega4_no5_count']} solutions (max O=7,378,371)")
